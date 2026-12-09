@@ -115,3 +115,6 @@ msgstr ""
 #. Meta box title in post editor
 msgid "Auto Tag Linker Options"
 msgstr ""
+
+msgid "How many times the same word or tag is linked in each post."
+msgstr ""

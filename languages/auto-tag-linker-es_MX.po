@@ -6,112 +6,116 @@ msgstr ""
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/auto-tag-linker\n"
 "POT-Creation-Date: 2024-10-24T12:00:00+00:00\n"
 "PO-Revision-Date: 2024-10-24 11:57-0600\n"
-"Last-Translator: \n"
-"Language-Team: \n"
-"Language: en_US\n"
+"Last-Translator: Eduardo Llaguno\n"
+"Language-Team: Español\n"
+"Language: es_MX\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "X-Generator: Poedit 3.5\n"
 "X-Domain: auto-tag-linker\n"
 
 #. Plugin Name of the plugin
 #. Admin menu title
 msgid "Auto Tag Linker"
-msgstr ""
+msgstr "Auto Tag Linker"
 
 #. Plugin URI of the plugin
 msgid "https://wordpress.org/plugins/auto-tag-linker/"
-msgstr ""
+msgstr "https://wordpress.org/plugins/auto-tag-linker/"
 
 #. Description of the plugin
 msgid "Automatically links words in posts to their corresponding tag archives"
-msgstr ""
+msgstr "Enlaza automáticamente palabras en las entradas con sus correspondientes archivos de etiquetas"
 
 #. Author of the plugin
 msgid "Eduardo Llaguno"
-msgstr ""
+msgstr "Eduardo Llaguno"
 
 #: auto-tag-linker.php:269
 msgid "You do not have sufficient permissions to access this page."
-msgstr ""
+msgstr "No tienes permisos suficientes para acceder a esta página."
 
 #: auto-tag-linker.php:282
 msgid "General Settings"
-msgstr ""
+msgstr "Configuración General"
 
 #: auto-tag-linker.php:288
 msgid "Maximum links per word/tag"
-msgstr ""
+msgstr "Máximo de enlaces por palabra/etiqueta"
 
 #: auto-tag-linker.php:300
 msgid "Open links in new window"
-msgstr ""
+msgstr "Abrir enlaces en nueva ventana"
 
 #: auto-tag-linker.php:307
 msgid "Open in new window"
-msgstr ""
+msgstr "Abrir en nueva ventana"
 
 #: auto-tag-linker.php:313
 msgid "Link Sources"
-msgstr ""
+msgstr "Fuentes de Enlaces"
 
 #: auto-tag-linker.php:321
 msgid "Enable tag linking"
-msgstr ""
+msgstr "Habilitar enlace de etiquetas"
 
 #: auto-tag-linker.php:330
 msgid "Enable custom word linking"
-msgstr ""
+msgstr "Habilitar enlace de palabras personalizadas"
 
 #: auto-tag-linker.php:337
 msgid "Post Types"
-msgstr ""
+msgstr "Tipos de Contenido"
 
 #: auto-tag-linker.php:353
 msgid "Select which post types should have auto-linking enabled."
-msgstr ""
+msgstr "Selecciona qué tipos de contenido tendrán el auto-enlace habilitado."
 
 #: auto-tag-linker.php:359
 msgid "Custom Words"
-msgstr ""
+msgstr "Palabras Personalizadas"
 
 #: auto-tag-linker.php:369
 msgid "One word per line. Format: word|URL (URL is optional)"
-msgstr ""
+msgstr "Una palabra por línea. Formato: palabra|URL (URL es opcional)"
 
 #: auto-tag-linker.php:371
 msgid "Example:"
-msgstr ""
+msgstr "Ejemplo:"
 
 #: auto-tag-linker.php:381
 msgid "Blacklist"
-msgstr ""
+msgstr "Lista Negra"
 
 #: auto-tag-linker.php:391
 msgid "Words to exclude from linking. One per line."
-msgstr ""
+msgstr "Palabras a excluir del enlazado. Una por línea."
 
 #: auto-tag-linker.php:397
 msgid "Custom CSS"
-msgstr ""
+msgstr "CSS Personalizado"
 
 #: auto-tag-linker.php:407
 msgid "Custom CSS for styling the auto-generated links."
-msgstr ""
+msgstr "CSS personalizado para estilizar los enlaces autogenerados."
 
 #: auto-tag-linker.php:412
 msgid "Save Changes"
-msgstr ""
+msgstr "Guardar Cambios"
 
 #: auto-tag-linker.php:424
 msgid "Disable auto-linking for this post"
-msgstr ""
+msgstr "Desactivar auto-enlace para esta entrada"
 
 #. Admin page title
 msgid "Auto Tag Linker Settings"
-msgstr ""
+msgstr "Configuración de Auto Tag Linker"
 
 #. Meta box title in post editor
 msgid "Auto Tag Linker Options"
-msgstr ""
+msgstr "Opciones de Auto Tag Linker"
+
+msgid "How many times the same word or tag is linked in each post."
+msgstr "Cuántas veces se enlaza la misma palabra o etiqueta en cada entrada."

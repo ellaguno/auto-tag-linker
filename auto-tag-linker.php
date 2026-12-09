@@ -1,519 +1,628 @@
 <?php
-/*
-Plugin Name: Auto Tag Linker
-Plugin URI: https://sesolibre.com/2024/10/24/plugin-wordpress-auto-tag-linker/
-Description: Automatically links words in posts to their corresponding tag archives
-Version: 1.43
-Author: Eduardo Llaguno
-Author URI: https://sesolibre.com
-License: GPL v2 or later
-License URI: https://www.gnu.org/licenses/gpl-2.0.html
-Text Domain: auto-tag-linker
-Domain Path: /languages
-*/
+/**
+ * Plugin Name: Auto Tag Linker
+ * Plugin URI: https://sesolibre.com/2024/10/24/plugin-wordpress-auto-tag-linker/
+ * Description: Automatically links words in your posts to their tag archives or to the URLs you choose.
+ * Version: 1.5.0
+ * Requires at least: 5.0
+ * Requires PHP: 7.0
+ * Author: Eduardo Llaguno
+ * Author URI: https://sesolibre.com
+ * License: GPL v2 or later
+ * License URI: https://www.gnu.org/licenses/gpl-2.0.html
+ * Text Domain: auto-tag-linker
+ * Domain Path: /languages
+ */
 
-if (!defined('ABSPATH')) {
-    exit;
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
 }
 
+define( 'AUTO_TAG_LINKER_VERSION', '1.5.0' );
+
+/**
+ * Main plugin class.
+ */
 class AutoTagLinker {
-    private $options_group = 'auto_tag_linker_options';
-    private $option_name = 'auto_tag_linker_settings';
 
-    public function __construct() {
-        // Initialize the plugin
-        add_action('init', array($this, 'init'));
-        
-        // Admin hooks
-        if (is_admin()) {
-            add_action('admin_menu', array($this, 'add_admin_menu'));
-            add_action('admin_init', array($this, 'register_settings'));
-            add_action('add_meta_boxes', array($this, 'add_meta_box'));
-            add_action('save_post', array($this, 'save_meta_box_data'));
-        }
+	const OPTION     = 'auto_tag_linker_settings';
+	const GROUP      = 'auto_tag_linker_options';
+	const TAGS_CACHE = 'auto_tag_linker_tags';
+	const META_OFF   = '_disable_auto_linking';
 
-        // Front-end hooks
-        if (!is_admin()) {
-            add_filter('the_content', array($this, 'process_content'));
-            add_action('wp_head', array($this, 'add_custom_css'));
-        }
-    }
+	/**
+	 * Elements whose text is never linked.
+	 *
+	 * @var string[]
+	 */
+	private static $skip_elements = array(
+		'a', 'script', 'style', 'code', 'pre', 'textarea', 'button', 'select', 'option',
+		'iframe', 'svg', 'math', 'noscript', 'kbd', 'samp', 'var', 'object', 'video', 'audio',
+	);
 
-    public function init() {
-        load_plugin_textdomain(
-            'auto-tag-linker',
-            false,
-            dirname(plugin_basename(__FILE__)) . '/languages'
-        );
-    }
+	/**
+	 * Placeholders for links/entities created while processing one text node.
+	 *
+	 * @var string[]
+	 */
+	private $placeholders = array();
 
-    public function add_admin_menu() {
-        add_options_page(
-            'Auto Tag Linker Settings', // Page title
-            'Auto Tag Linker',          // Menu title
-            'manage_options',           // Capability
-            'auto-tag-linker',         // Menu slug
-            array($this, 'render_settings_page') // Callback function
-        );
-    }
+	/**
+	 * Default settings.
+	 *
+	 * @return array
+	 */
+	public static function defaults() {
+		return array(
+			'max_links_per_tag'   => 1,
+			'open_new_window'     => false,
+			'enable_tags'         => true,
+			'enable_custom_words' => true,
+			'enabled_post_types'  => array( 'post' ),
+			'custom_words'        => '',
+			'blacklist'           => '',
+			'custom_css'          => '.auto-tag-link { text-decoration: none !important; color: inherit; } .auto-tag-link:hover { text-decoration: underline !important; }',
+		);
+	}
 
-    public function register_settings() {
-        register_setting($this->options_group, $this->option_name);
+	public function __construct() {
+		add_action( 'init', array( $this, 'load_textdomain' ) );
 
-        // Add default options if they don't exist
-        if (false === get_option($this->option_name)) {
-            $defaults = array(
-                'max_links_per_tag' => 1,
-                'open_new_window' => false,
-                'enable_tags' => true,
-                'enable_custom_words' => true,
-                'enabled_post_types' => array('post'),
-                'custom_words' => '',
-                'blacklist' => '',
-                'custom_css' => '.auto-tag-link { text-decoration: none !important; color: inherit; } .auto-tag-link:hover { text-decoration: underline !important; }'
-            );
-            update_option($this->option_name, $defaults);
-        }
-    }
+		// Keep the tag cache in sync with the tag list.
+		add_action( 'created_post_tag', array( __CLASS__, 'flush_tag_cache' ) );
+		add_action( 'edited_post_tag', array( __CLASS__, 'flush_tag_cache' ) );
+		add_action( 'delete_post_tag', array( __CLASS__, 'flush_tag_cache' ) );
 
-    public function get_option($key, $default = '') {
-        $options = get_option($this->option_name);
-        return isset($options[$key]) ? $options[$key] : $default;
-    }
+		if ( is_admin() ) {
+			add_action( 'admin_menu', array( $this, 'add_admin_menu' ) );
+			add_action( 'admin_init', array( $this, 'register_settings' ) );
+			add_action( 'add_meta_boxes', array( $this, 'add_meta_box' ) );
+			add_action( 'save_post', array( $this, 'save_meta_box_data' ) );
+		} else {
+			add_filter( 'the_content', array( $this, 'process_content' ) );
+			add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_custom_css' ) );
+		}
+	}
 
-    public function process_content($content) {
-        // Check if we're in the main query and it's a single post
-        if (!is_main_query() || !is_singular()) {
-            return $content;
-        }
+	public function load_textdomain() {
+		// Loads the Spanish translation bundled in /languages; WordPress only
+		// auto-loads language packs installed from translate.wordpress.org.
+		// phpcs:ignore PluginCheck.CodeAnalysis.DiscouragedFunctions.load_plugin_textdomainFound
+		load_plugin_textdomain( 'auto-tag-linker', false, dirname( plugin_basename( __FILE__ ) ) . '/languages' );
+	}
 
-        global $post;
-        
-        // Check if auto-linking is disabled for this post
-        if (get_post_meta($post->ID, '_disable_auto_linking', true)) {
-            return $content;
-        }
+	public function add_admin_menu() {
+		add_options_page(
+			__( 'Auto Tag Linker Settings', 'auto-tag-linker' ),
+			__( 'Auto Tag Linker', 'auto-tag-linker' ),
+			'manage_options',
+			'auto-tag-linker',
+			array( $this, 'render_settings_page' )
+		);
+	}
 
-        // Get enabled post types
-        $enabled_types = $this->get_option('enabled_post_types', array('post'));
-        if (!in_array($post->post_type, $enabled_types)) {
-            return $content;
-        }
+	public function register_settings() {
+		register_setting(
+			self::GROUP,
+			self::OPTION,
+			array(
+				'type'              => 'array',
+				'sanitize_callback' => array( $this, 'sanitize_settings' ),
+				'default'           => self::defaults(),
+			)
+		);
+	}
 
-        // Process the content
-        return $this->process_text($content);
-    }
+	/**
+	 * Sanitize the settings array.
+	 *
+	 * @param mixed $input Raw input.
+	 * @return array
+	 */
+	public function sanitize_settings( $input ) {
+		$input = is_array( $input ) ? $input : array();
+		$out   = array();
 
-    private function process_text($content) {
-        // Crear un array para almacenar temporalmente los enlaces existentes
-        $existing_links = array();
-        
-        // Guardar los enlaces existentes con un placeholder temporal
-        $content = preg_replace_callback('/<a\b[^>]*>(.*?)<\/a>/i', function($matches) use (&$existing_links) {
-            $placeholder = '%%EXISTING_LINK_' . count($existing_links) . '%%';
-            $existing_links[] = $matches[0];
-            return $placeholder;
-        }, $content);
+		$out['max_links_per_tag']   = min( 10, max( 1, absint( isset( $input['max_links_per_tag'] ) ? $input['max_links_per_tag'] : 1 ) ) );
+		$out['open_new_window']     = ! empty( $input['open_new_window'] );
+		$out['enable_tags']         = ! empty( $input['enable_tags'] );
+		$out['enable_custom_words'] = ! empty( $input['enable_custom_words'] );
 
-        // Ahora procesar el contenido normal
-        $parts = preg_split('/(<[^>]*>)/i', $content, -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY);
-        
-        if (!is_array($parts)) {
-            // Restaurar los enlaces existentes antes de retornar
-            return $this->restore_existing_links($content, $existing_links);
-        }
+		$public_types              = get_post_types( array( 'public' => true ), 'names' );
+		$types                     = isset( $input['enabled_post_types'] ) ? (array) $input['enabled_post_types'] : array();
+		$out['enabled_post_types'] = array_values( array_intersect( array_map( 'sanitize_key', $types ), $public_types ) );
 
-        $processed_words = array();
-        
-        foreach ($parts as $i => $part) {
-            // Skip HTML tags
-            if (strpos($part, '<') === 0) {
-                continue;
-            }
-            
-            // Process custom words first if enabled
-            if ($this->get_option('enable_custom_words', true)) {
-                $custom_words = $this->parse_custom_words($this->get_option('custom_words', ''));
-                list($parts[$i], $words_processed) = $this->process_custom_words($part, $custom_words);
-                $processed_words = array_merge($processed_words, $words_processed);
-            }
+		// Custom words: one "word|URL" per line (URL optional).
+		$lines = array();
+		$raw   = isset( $input['custom_words'] ) ? (string) $input['custom_words'] : '';
+		foreach ( preg_split( '/\r\n|\r|\n/', $raw ) as $line ) {
+			$parts = array_map( 'trim', explode( '|', $line, 2 ) );
+			$word  = sanitize_text_field( $parts[0] );
+			if ( '' === $word ) {
+				continue;
+			}
+			$url     = isset( $parts[1] ) ? esc_url_raw( $parts[1] ) : '';
+			$lines[] = '' !== $url ? $word . '|' . $url : $word;
+		}
+		$out['custom_words'] = implode( "\n", $lines );
 
-            // Then process tags if enabled
-            if ($this->get_option('enable_tags', true)) {
-                $tags = get_tags(array('hide_empty' => false));
-                if (!empty($tags)) {
-                    $parts[$i] = $this->process_tags($parts[$i], $tags, $processed_words);
-                }
-            }
-        }
+		$out['blacklist']  = isset( $input['blacklist'] ) ? sanitize_textarea_field( $input['blacklist'] ) : '';
+		$out['custom_css'] = isset( $input['custom_css'] ) ? trim( wp_strip_all_tags( $input['custom_css'] ) ) : '';
 
-        $processed_content = implode('', $parts);
-        
-        // Restaurar los enlaces existentes
-        return $this->restore_existing_links($processed_content, $existing_links);
-    }
+		self::flush_tag_cache();
 
-    private function restore_existing_links($content, $existing_links) {
-        foreach ($existing_links as $i => $link) {
-            $content = str_replace('%%EXISTING_LINK_' . $i . '%%', $link, $content);
-        }
-        return $content;
-    }
-    
-    private function parse_custom_words($custom_words_text) {
-        $words = array();
-        $lines = explode("\n", $custom_words_text);
-        
-        foreach ($lines as $line) {
-            $line = trim($line);
-            if (empty($line)) continue;
-            
-            $parts = array_map('trim', explode('|', $line));
-            if (!empty($parts[0])) {
-                $words[] = array(
-                    'word' => $parts[0],
-                    'url' => isset($parts[1]) && !empty($parts[1]) ? $parts[1] : ''
-                );
-            }
-        }
-        
-        return $words;
-    }
-    
-    private function process_custom_words($text, $custom_words) {
-        $blacklist = array_map('trim', explode("\n", $this->get_option('blacklist', '')));
-        $max_links = absint($this->get_option('max_links_per_tag', 1));
-        $new_window = $this->get_option('open_new_window', false);
-        $processed_words = array();
+		return $out;
+	}
 
-        foreach ($custom_words as $word_data) {
-            if (in_array(strtolower($word_data['word']), array_map('strtolower', $blacklist))) {
-                continue;
-            }
+	/**
+	 * Get a setting, falling back to its default.
+	 *
+	 * @param string $key Setting key.
+	 * @return mixed
+	 */
+	public function get_option( $key ) {
+		$options  = get_option( self::OPTION );
+		$defaults = self::defaults();
+		$options  = is_array( $options ) ? array_merge( $defaults, $options ) : $defaults;
+		return $options[ $key ];
+	}
 
-            $count = 0;
-            $word = preg_quote($word_data['word'], '/');
-            $pattern = '/\b(' . $word . ')\b/u';
-            
-            $text = preg_replace_callback($pattern, function($matches) use ($word_data, $new_window, &$count, $max_links) {
-                if ($count >= $max_links) {
-                    return $matches[0];
-                }
-                $count++;
-                
-                $url = !empty($word_data['url']) ? 
-                    $word_data['url'] : 
-                    home_url('/?s=' . urlencode($matches[1]));
+	public static function flush_tag_cache() {
+		delete_transient( self::TAGS_CACHE );
+	}
 
-                $target = $new_window ? ' target="_blank" rel="noopener noreferrer"' : '';
-                return sprintf('<a href="%s"%s class="auto-tag-link">%s</a>', 
-                    esc_url($url),
-                    $target,
-                    esc_html($matches[1])
-                );
-            }, $text, $max_links);
+	/**
+	 * the_content filter.
+	 *
+	 * @param string $content Post content.
+	 * @return string
+	 */
+	public function process_content( $content ) {
+		if ( ! is_main_query() || ! is_singular() || '' === trim( (string) $content ) ) {
+			return $content;
+		}
 
-            if ($count > 0) {
-                $processed_words[] = strtolower($word_data['word']);
-            }
-        }
+		$post = get_post();
+		if ( ! $post || get_post_meta( $post->ID, self::META_OFF, true ) ) {
+			return $content;
+		}
 
-        return array($text, $processed_words);
-    }
+		if ( ! in_array( $post->post_type, (array) $this->get_option( 'enabled_post_types' ), true ) ) {
+			return $content;
+		}
 
-    private function process_tags($text, $tags, $processed_words) {
-        $blacklist = array_map('trim', explode("\n", $this->get_option('blacklist', '')));
-        $max_links = absint($this->get_option('max_links_per_tag', 1));
-        $new_window = $this->get_option('open_new_window', false);
+		return $this->link_content( $content );
+	}
 
-        foreach ($tags as $tag) {
-            if (in_array(strtolower($tag->name), $processed_words)) {
-                continue;
-            }
+	/**
+	 * Add links to an HTML fragment.
+	 *
+	 * Each term is linked at most "max_links_per_tag" times in the whole
+	 * fragment. Text inside links, scripts, code blocks and similar elements is
+	 * left untouched, and generated links are never matched again.
+	 *
+	 * @param string $content HTML.
+	 * @return string
+	 */
+	public function link_content( $content ) {
+		$terms = $this->get_candidate_terms( $content );
+		if ( empty( $terms ) ) {
+			return $content;
+		}
 
-            if (in_array(strtolower($tag->name), array_map('strtolower', $blacklist))) {
-                continue;
-            }
+		$tokens = preg_split( '/(<!--.*?-->|<[^>]*>)/s', $content, -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY );
+		if ( ! is_array( $tokens ) ) {
+			return $content;
+		}
 
-            $count = 0;
-            $tag_name = preg_quote($tag->name, '/');
-            $pattern = '/\b(' . $tag_name . ')\b/u';
-            
-            $text = preg_replace_callback($pattern, function($matches) use ($tag, $new_window, &$count, $max_links) {
-                if ($count >= $max_links) {
-                    return $matches[0];
-                }
-                $count++;
-                $target = $new_window ? ' target="_blank" rel="noopener noreferrer"' : '';
-                return sprintf('<a href="%s"%s class="auto-tag-link">%s</a>', 
-                    esc_url(get_tag_link($tag->term_id)),
-                    $target,
-                    esc_html($matches[1])
-                );
-            }, $text, $max_links);
-        }
+		$max        = (int) $this->get_option( 'max_links_per_tag' );
+		$new_window = (bool) $this->get_option( 'open_new_window' );
+		$counts     = array();
+		$skip_stack = array();
 
-        return $text;
-    }
+		foreach ( $tokens as $i => $token ) {
+			if ( '<' === $token[0] ) {
+				if ( preg_match( '#^<(/?)([a-zA-Z][a-zA-Z0-9-]*)#', $token, $m ) ) {
+					$name = strtolower( $m[2] );
+					if ( in_array( $name, self::$skip_elements, true ) ) {
+						if ( '/' === $m[1] ) {
+							$pos = array_search( $name, array_reverse( $skip_stack, true ), true );
+							if ( false !== $pos ) {
+								$skip_stack = array_slice( $skip_stack, 0, $pos );
+							}
+						} elseif ( '/>' !== substr( rtrim( $token ), -2 ) ) {
+							$skip_stack[] = $name;
+						}
+					}
+				}
+				continue;
+			}
 
-    public function add_custom_css() {
-        $custom_css = $this->get_option('custom_css', '');
-        if (!empty($custom_css)) {
-            // Default styles if none set
-            if (trim($custom_css) === '') {
-                $custom_css = '.auto-tag-link { text-decoration: none !important; color: inherit; } 
-                              .auto-tag-link:hover { text-decoration: underline !important; }';
-            }
-            
-            // Primero limpiamos el CSS y luego lo escapamos
-            $clean_css = wp_strip_all_tags($custom_css);
-            ?>
-            <!-- Auto Tag Linker Custom CSS -->
-            <style type="text/css">
-                <?php echo esc_html($clean_css); ?>
-            </style>
-            <?php
-        }
-    }
+			if ( ! empty( $skip_stack ) ) {
+				continue;
+			}
 
-    public function render_settings_page() {
-        if (!current_user_can('manage_options')) {
-            wp_die(esc_html__('You do not have sufficient permissions to access this page.', 'auto-tag-linker'));
-        }
-        ?>
-        <div class="wrap">
-            <h1><?php echo esc_html(get_admin_page_title()); ?></h1>
-            
-            <form method="post" action="options.php">
-                <?php
-                settings_fields($this->options_group);
-                $options = get_option($this->option_name);
-                ?>
-                
-                <table class="form-table" role="presentation">
-                    <tr>
-                        <th colspan="2">
-                            <h2 class="title"><?php esc_html_e('General Settings', 'auto-tag-linker'); ?></h2>
-                        </th>
-                    </tr>
-                    
-                    <tr>
-                        <th scope="row">
-                            <label for="max_links_per_tag"><?php esc_html_e('Maximum links per word/tag', 'auto-tag-linker'); ?></label>
-                        </th>
-                        <td>
-                            <input type="number" id="max_links_per_tag" 
-                                   name="<?php echo esc_attr($this->option_name); ?>[max_links_per_tag]" 
-                                   value="<?php echo esc_attr($this->get_option('max_links_per_tag', 1)); ?>" 
-                                   min="1" max="10">
-                        </td>
-                    </tr>
+			$tokens[ $i ] = $this->link_text( $token, $terms, $counts, $max, $new_window );
+		}
 
-                    <tr>
-                        <th scope="row"><?php esc_html_e('Open links in new window', 'auto-tag-linker'); ?></th>
-                        <td>
-                            <label>
-                                <input type="checkbox" 
-                                       name="<?php echo esc_attr($this->option_name); ?>[open_new_window]" 
-                                       value="1" 
-                                       <?php checked($this->get_option('open_new_window', false)); ?>>
-                                <?php esc_html_e('Open in new window', 'auto-tag-linker'); ?>
-                            </label>
-                        </td>
-                    </tr>
+		return implode( '', $tokens );
+	}
 
-                    <tr>
-                        <th scope="row"><?php esc_html_e('Link Sources', 'auto-tag-linker'); ?></th>
-                        <td>
-                            <label>
-                                <input type="checkbox" 
-                                       name="<?php echo esc_attr($this->option_name); ?>[enable_tags]" 
-                                       value="1" 
-                                       <?php checked($this->get_option('enable_tags', true)); ?>>
-                                <?php esc_html_e('Enable tag linking', 'auto-tag-linker'); ?>
-                            </label>
-                            <br>
-                            <label>
-                                <input type="checkbox" 
-                                       name="<?php echo esc_attr($this->option_name); ?>[enable_custom_words]" 
-                                       value="1" 
-                                       <?php checked($this->get_option('enable_custom_words', true)); ?>>
-                                <?php esc_html_e('Enable custom word linking', 'auto-tag-linker'); ?>
-                            </label>
-                        </td>
-                    </tr>
+	/**
+	 * Link terms inside one text node.
+	 *
+	 * @param string $text       Text (no tags).
+	 * @param array  $terms      Candidate terms.
+	 * @param array  $counts     Links made so far per term (by reference).
+	 * @param int    $max        Max links per term.
+	 * @param bool   $new_window Open in a new window.
+	 * @return string
+	 */
+	private function link_text( $text, $terms, &$counts, $max, $new_window ) {
+		$this->placeholders = array();
 
-                    <tr>
-                        <th scope="row"><?php esc_html_e('Post Types', 'auto-tag-linker'); ?></th>
-                        <td>
-                            <?php
-                            $post_types = get_post_types(array('public' => true), 'objects');
-                            $enabled_types = $this->get_option('enabled_post_types', array('post'));
-                            foreach ($post_types as $post_type) :
-                            ?>
-                                <label style="display: block; margin-bottom: 5px;">
-                                    <input type="checkbox" 
-                                           name="<?php echo esc_attr($this->option_name); ?>[enabled_post_types][]" 
-                                           value="<?php echo esc_attr($post_type->name); ?>"
-                                           <?php checked(in_array($post_type->name, $enabled_types)); ?>>
-                                    <?php echo esc_html($post_type->label); ?>
-                                </label>
-                            <?php endforeach; ?>
-                            <p class="description">
-                                <?php esc_html_e('Select which post types should have auto-linking enabled.', 'auto-tag-linker'); ?>
-                            </p>
-                        </td>
-                    </tr>
+		// Protect HTML entities so a term can never match inside one.
+		$text = preg_replace_callback(
+			'/&#?[a-zA-Z0-9]+;/',
+			function ( $m ) {
+				return $this->hold( $m[0] );
+			},
+			$text
+		);
 
-                    <tr>
-                        <th scope="row">
-                            <label for="custom_words"><?php esc_html_e('Custom Words', 'auto-tag-linker'); ?></label>
-                        </th>
-                        <td>
-                            <textarea id="custom_words" 
-                                     name="<?php echo esc_attr($this->option_name); ?>[custom_words]" 
-                                     rows="10" 
-                                     class="large-text code"><?php 
-                                echo esc_textarea($this->get_option('custom_words', '')); 
-                            ?></textarea>
-                            <p class="description">
-                                <?php 
-                                esc_html_e('One word per line. Format: word|URL (URL is optional)', 'auto-tag-linker');
-                                echo '<br>';
-                                esc_html_e('Example:', 'auto-tag-linker');
-                                echo '<br>';
-                                echo 'WordPress|https://wordpress.org<br>PHP';
-                                ?>
-                            </p>
-                        </td>
-                    </tr>
+		foreach ( $terms as $term ) {
+			$key  = $term['key'];
+			$left = $max - ( isset( $counts[ $key ] ) ? $counts[ $key ] : 0 );
+			if ( $left <= 0 ) {
+				continue;
+			}
 
-                    <tr>
-                        <th scope="row">
-                            <label for="blacklist"><?php esc_html_e('Blacklist', 'auto-tag-linker'); ?></label>
-                        </th>
-                        <td>
-                            <textarea id="blacklist" 
-                                     name="<?php echo esc_attr($this->option_name); ?>[blacklist]" 
-                                     rows="5" 
-                                     class="large-text code"><?php 
-                                echo esc_textarea($this->get_option('blacklist', '')); 
-                            ?></textarea>
-                            <p class="description">
-                                <?php esc_html_e('Words to exclude from linking. One per line.', 'auto-tag-linker'); ?>
-                            </p>
-                        </td>
-                    </tr>
+			$pattern = '/(?<![\p{L}\p{N}_])' . preg_quote( $term['text'], '/' ) . '(?![\p{L}\p{N}_])/u';
+			$made    = 0;
+			$result  = preg_replace_callback(
+				$pattern,
+				function ( $m ) use ( $term, $new_window, &$made ) {
+					++$made;
+					$target = $new_window ? ' target="_blank" rel="noopener noreferrer"' : '';
+					return $this->hold(
+						sprintf(
+							'<a href="%s"%s class="auto-tag-link">%s</a>',
+							esc_url( $term['url'] ),
+							$target,
+							esc_html( $m[0] )
+						)
+					);
+				},
+				$text,
+				$left
+			);
 
-                    <tr>
-                        <th scope="row">
-                            <label for="custom_css"><?php esc_html_e('Custom CSS', 'auto-tag-linker'); ?></label>
-                        </th>
-                        <td>
-                            <textarea id="custom_css" 
-                                     name="<?php echo esc_attr($this->option_name); ?>[custom_css]" 
-                                     rows="5" 
-                                     class="large-text code"><?php 
-                                echo esc_textarea($this->get_option('custom_css', '.auto-tag-link { text-decoration: none !important; color: inherit; } .auto-tag-link:hover { text-decoration: underline !important; }')); 
-                            ?></textarea>
-                            <p class="description">
-                                <?php esc_html_e('Custom CSS for styling the auto-generated links.', 'auto-tag-linker'); ?>
-                            </p>
-                        </td>
-                    </tr>
-                </table>
+			if ( null !== $result ) {
+				$text = $result;
+			}
+			if ( $made > 0 ) {
+				$counts[ $key ] = ( isset( $counts[ $key ] ) ? $counts[ $key ] : 0 ) + $made;
+			}
+		}
 
-                <?php submit_button(esc_html__('Save Changes', 'auto-tag-linker')); ?>
-            </form>
-        </div>
-        <?php
-    }
+		return strtr( $text, $this->placeholders );
+	}
 
-    public function render_meta_box($post) {
-        wp_nonce_field('atl_meta_box', 'atl_meta_box_nonce');
-        $value = get_post_meta($post->ID, '_disable_auto_linking', true);
-        ?>
-        <label>
-            <input type="checkbox" name="disable_auto_linking" value="1" <?php checked($value, '1'); ?>>
-            <?php esc_html_e('Disable auto-linking for this post', 'auto-tag-linker'); ?>
-        </label>
-        <?php
-    }
+	/**
+	 * Store a fragment and return a placeholder made only of private-use
+	 * characters, which no term can match.
+	 *
+	 * @param string $html Fragment.
+	 * @return string Placeholder.
+	 */
+	private function hold( $html ) {
+		static $digits = array( "\u{E010}", "\u{E011}", "\u{E012}", "\u{E013}", "\u{E014}", "\u{E015}", "\u{E016}", "\u{E017}", "\u{E018}", "\u{E019}" );
 
-    public function add_meta_box() {
-        $screens = get_post_types(array('public' => true), 'names');
-        foreach ($screens as $screen) {
-            add_meta_box(
-                'atl_meta_box',
-                __('Auto Tag Linker', 'auto-tag-linker'),
-                array($this, 'render_meta_box'),
-                $screen,
-                'side'
-            );
-        }
-    }
+		$index = count( $this->placeholders );
+		$key   = "\u{E000}";
+		foreach ( str_split( (string) $index ) as $digit ) {
+			$key .= $digits[ (int) $digit ];
+		}
+		$key .= "\u{E001}";
 
+		$this->placeholders[ $key ] = $html;
+		return $key;
+	}
 
-    public function save_meta_box_data($post_id) {
-        // Verify nonce is set
-        if (!isset($_POST['atl_meta_box_nonce'])) {
-            return;
-        }
+	/**
+	 * Terms (custom words first, then tags) that actually appear in the content.
+	 *
+	 * @param string $content HTML.
+	 * @return array List of [text, url, key].
+	 */
+	private function get_candidate_terms( $content ) {
+		$plain = wp_strip_all_tags( $content );
+		if ( '' === $plain ) {
+			return array();
+		}
 
-        // Clean and validate nonce
-        $nonce = sanitize_text_field(wp_unslash($_POST['atl_meta_box_nonce']));
-        
-        // Verify nonce
-        if (!wp_verify_nonce($nonce, 'atl_meta_box')) {
-            return;
-        }
+		$blacklist = array();
+		foreach ( preg_split( '/\r\n|\r|\n/', (string) $this->get_option( 'blacklist' ) ) as $word ) {
+			$word = trim( $word );
+			if ( '' !== $word ) {
+				$blacklist[ mb_strtolower( $word ) ] = true;
+			}
+		}
 
-        // Check if autosave
-        if (defined('DOING_AUTOSAVE') && DOING_AUTOSAVE) {
-            return;
-        }
+		$terms = array();
+		$seen  = array();
 
-        // Check user permissions
-        if (!current_user_can('edit_post', $post_id)) {
-            return;
-        }
+		if ( $this->get_option( 'enable_custom_words' ) ) {
+			foreach ( preg_split( '/\r\n|\r|\n/', (string) $this->get_option( 'custom_words' ) ) as $line ) {
+				$parts = array_map( 'trim', explode( '|', $line, 2 ) );
+				$word  = $parts[0];
+				$key   = mb_strtolower( $word );
+				if ( '' === $word || isset( $blacklist[ $key ] ) || isset( $seen[ $key ] ) || false === strpos( $plain, $word ) ) {
+					continue;
+				}
+				$url          = ! empty( $parts[1] ) ? $parts[1] : add_query_arg( 's', rawurlencode( $word ), home_url( '/' ) );
+				$terms[]      = array( 'text' => $word, 'url' => $url, 'key' => $key );
+				$seen[ $key ] = true;
+			}
+		}
 
-        // Sanitize and save the meta value
-        $disable_auto_linking = isset($_POST['disable_auto_linking']) ? 
-            sanitize_text_field(wp_unslash($_POST['disable_auto_linking'])) : '';
-        
-        update_post_meta($post_id, '_disable_auto_linking', $disable_auto_linking);
-    }
+		if ( $this->get_option( 'enable_tags' ) ) {
+			$tags = array();
+			foreach ( self::get_all_tags() as $term_id => $name ) {
+				$key = mb_strtolower( $name );
+				if ( '' === $name || isset( $blacklist[ $key ] ) || isset( $seen[ $key ] ) || false === strpos( $plain, $name ) ) {
+					continue;
+				}
+				$link = get_tag_link( $term_id );
+				if ( ! $link || is_wp_error( $link ) ) {
+					continue;
+				}
+				$tags[]       = array( 'text' => $name, 'url' => $link, 'key' => $key );
+				$seen[ $key ] = true;
+			}
+
+			// Longer tags first, so "Artificial Intelligence" wins over "Intelligence".
+			usort(
+				$tags,
+				function ( $a, $b ) {
+					return mb_strlen( $b['text'] ) - mb_strlen( $a['text'] );
+				}
+			);
+			$terms = array_merge( $terms, $tags );
+		}
+
+		return $terms;
+	}
+
+	/**
+	 * All tag names keyed by term ID (cached).
+	 *
+	 * @return array
+	 */
+	private static function get_all_tags() {
+		$tags = get_transient( self::TAGS_CACHE );
+		if ( is_array( $tags ) ) {
+			return $tags;
+		}
+
+		$tags  = array();
+		$terms = get_terms(
+			array(
+				'taxonomy'   => 'post_tag',
+				'hide_empty' => false,
+			)
+		);
+		if ( ! is_wp_error( $terms ) ) {
+			foreach ( $terms as $term ) {
+				$tags[ $term->term_id ] = html_entity_decode( $term->name, ENT_QUOTES, 'UTF-8' );
+			}
+		}
+
+		set_transient( self::TAGS_CACHE, $tags, DAY_IN_SECONDS );
+		return $tags;
+	}
+
+	public function enqueue_custom_css() {
+		if ( ! is_singular() ) {
+			return;
+		}
+		$css = trim( wp_strip_all_tags( (string) $this->get_option( 'custom_css' ) ) );
+		if ( '' === $css ) {
+			return;
+		}
+		wp_register_style( 'auto-tag-linker', false, array(), AUTO_TAG_LINKER_VERSION );
+		wp_enqueue_style( 'auto-tag-linker' );
+		wp_add_inline_style( 'auto-tag-linker', $css );
+	}
+
+	public function render_settings_page() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You do not have sufficient permissions to access this page.', 'auto-tag-linker' ) );
+		}
+		$name = self::OPTION;
+		?>
+		<div class="wrap">
+			<h1><?php echo esc_html( get_admin_page_title() ); ?></h1>
+
+			<form method="post" action="options.php">
+				<?php settings_fields( self::GROUP ); ?>
+
+				<table class="form-table" role="presentation">
+					<tr>
+						<th colspan="2">
+							<h2 class="title"><?php esc_html_e( 'General Settings', 'auto-tag-linker' ); ?></h2>
+						</th>
+					</tr>
+
+					<tr>
+						<th scope="row">
+							<label for="max_links_per_tag"><?php esc_html_e( 'Maximum links per word/tag', 'auto-tag-linker' ); ?></label>
+						</th>
+						<td>
+							<input type="number" id="max_links_per_tag"
+								name="<?php echo esc_attr( $name ); ?>[max_links_per_tag]"
+								value="<?php echo esc_attr( $this->get_option( 'max_links_per_tag' ) ); ?>"
+								min="1" max="10">
+							<p class="description"><?php esc_html_e( 'How many times the same word or tag is linked in each post.', 'auto-tag-linker' ); ?></p>
+						</td>
+					</tr>
+
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Open links in new window', 'auto-tag-linker' ); ?></th>
+						<td>
+							<label>
+								<input type="checkbox" name="<?php echo esc_attr( $name ); ?>[open_new_window]" value="1" <?php checked( $this->get_option( 'open_new_window' ) ); ?>>
+								<?php esc_html_e( 'Open in new window', 'auto-tag-linker' ); ?>
+							</label>
+						</td>
+					</tr>
+
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Link Sources', 'auto-tag-linker' ); ?></th>
+						<td>
+							<label>
+								<input type="checkbox" name="<?php echo esc_attr( $name ); ?>[enable_tags]" value="1" <?php checked( $this->get_option( 'enable_tags' ) ); ?>>
+								<?php esc_html_e( 'Enable tag linking', 'auto-tag-linker' ); ?>
+							</label>
+							<br>
+							<label>
+								<input type="checkbox" name="<?php echo esc_attr( $name ); ?>[enable_custom_words]" value="1" <?php checked( $this->get_option( 'enable_custom_words' ) ); ?>>
+								<?php esc_html_e( 'Enable custom word linking', 'auto-tag-linker' ); ?>
+							</label>
+						</td>
+					</tr>
+
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Post Types', 'auto-tag-linker' ); ?></th>
+						<td>
+							<?php
+							$enabled_types = (array) $this->get_option( 'enabled_post_types' );
+							foreach ( get_post_types( array( 'public' => true ), 'objects' ) as $post_type ) :
+								?>
+								<label style="display: block; margin-bottom: 5px;">
+									<input type="checkbox"
+										name="<?php echo esc_attr( $name ); ?>[enabled_post_types][]"
+										value="<?php echo esc_attr( $post_type->name ); ?>"
+										<?php checked( in_array( $post_type->name, $enabled_types, true ) ); ?>>
+									<?php echo esc_html( $post_type->label ); ?>
+								</label>
+							<?php endforeach; ?>
+							<p class="description">
+								<?php esc_html_e( 'Select which post types should have auto-linking enabled.', 'auto-tag-linker' ); ?>
+							</p>
+						</td>
+					</tr>
+
+					<tr>
+						<th scope="row">
+							<label for="custom_words"><?php esc_html_e( 'Custom Words', 'auto-tag-linker' ); ?></label>
+						</th>
+						<td>
+							<textarea id="custom_words" name="<?php echo esc_attr( $name ); ?>[custom_words]" rows="10" class="large-text code"><?php echo esc_textarea( $this->get_option( 'custom_words' ) ); ?></textarea>
+							<p class="description">
+								<?php esc_html_e( 'One word per line. Format: word|URL (URL is optional)', 'auto-tag-linker' ); ?><br>
+								<?php esc_html_e( 'Example:', 'auto-tag-linker' ); ?><br>
+								<code>WordPress|https://wordpress.org</code><br><code>PHP</code>
+							</p>
+						</td>
+					</tr>
+
+					<tr>
+						<th scope="row">
+							<label for="blacklist"><?php esc_html_e( 'Blacklist', 'auto-tag-linker' ); ?></label>
+						</th>
+						<td>
+							<textarea id="blacklist" name="<?php echo esc_attr( $name ); ?>[blacklist]" rows="5" class="large-text code"><?php echo esc_textarea( $this->get_option( 'blacklist' ) ); ?></textarea>
+							<p class="description">
+								<?php esc_html_e( 'Words to exclude from linking. One per line.', 'auto-tag-linker' ); ?>
+							</p>
+						</td>
+					</tr>
+
+					<tr>
+						<th scope="row">
+							<label for="custom_css"><?php esc_html_e( 'Custom CSS', 'auto-tag-linker' ); ?></label>
+						</th>
+						<td>
+							<textarea id="custom_css" name="<?php echo esc_attr( $name ); ?>[custom_css]" rows="5" class="large-text code"><?php echo esc_textarea( $this->get_option( 'custom_css' ) ); ?></textarea>
+							<p class="description">
+								<?php esc_html_e( 'Custom CSS for styling the auto-generated links.', 'auto-tag-linker' ); ?>
+							</p>
+						</td>
+					</tr>
+				</table>
+
+				<?php submit_button( esc_html__( 'Save Changes', 'auto-tag-linker' ) ); ?>
+			</form>
+		</div>
+		<?php
+	}
+
+	public function render_meta_box( $post ) {
+		wp_nonce_field( 'atl_meta_box', 'atl_meta_box_nonce' );
+		$value = get_post_meta( $post->ID, self::META_OFF, true );
+		?>
+		<label>
+			<input type="checkbox" name="disable_auto_linking" value="1" <?php checked( $value, '1' ); ?>>
+			<?php esc_html_e( 'Disable auto-linking for this post', 'auto-tag-linker' ); ?>
+		</label>
+		<?php
+	}
+
+	public function add_meta_box() {
+		foreach ( (array) $this->get_option( 'enabled_post_types' ) as $screen ) {
+			add_meta_box(
+				'atl_meta_box',
+				__( 'Auto Tag Linker', 'auto-tag-linker' ),
+				array( $this, 'render_meta_box' ),
+				$screen,
+				'side'
+			);
+		}
+	}
+
+	public function save_meta_box_data( $post_id ) {
+		if ( ! isset( $_POST['atl_meta_box_nonce'] ) ) {
+			return;
+		}
+		if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['atl_meta_box_nonce'] ) ), 'atl_meta_box' ) ) {
+			return;
+		}
+		if ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) {
+			return;
+		}
+		if ( ! current_user_can( 'edit_post', $post_id ) ) {
+			return;
+		}
+
+		if ( isset( $_POST['disable_auto_linking'] ) ) {
+			update_post_meta( $post_id, self::META_OFF, '1' );
+		} else {
+			delete_post_meta( $post_id, self::META_OFF );
+		}
+	}
 }
 
-// Initialize the plugin
-function initialize_auto_tag_linker() {
-    new AutoTagLinker();
+/**
+ * Bootstrap.
+ */
+function auto_tag_linker_init() {
+	new AutoTagLinker();
 }
-add_action('plugins_loaded', 'initialize_auto_tag_linker');
+add_action( 'plugins_loaded', 'auto_tag_linker_init' );
 
-// Register activation hook
-register_activation_hook(__FILE__, 'atl_activate');
-function atl_activate() {
-    // Add default options on activation
-    if (false === get_option('auto_tag_linker_settings')) {
-        $defaults = array(
-            'max_links_per_tag' => 1,
-            'open_new_window' => false,
-            'enable_tags' => true,
-            'enable_custom_words' => true,
-            'enabled_post_types' => array('post'),
-            'custom_words' => '',
-            'blacklist' => '',
-            'custom_css' => '.auto-tag-link { text-decoration: none !important; color: inherit; } .auto-tag-link:hover { text-decoration: underline !important; }'
-        );
-        add_option('auto_tag_linker_settings', $defaults);
-    }
-    flush_rewrite_rules();
+/**
+ * Activation: store default settings once.
+ */
+function auto_tag_linker_activate() {
+	add_option( AutoTagLinker::OPTION, AutoTagLinker::defaults() );
 }
+register_activation_hook( __FILE__, 'auto_tag_linker_activate' );
 
-// Register deactivation hook
-register_deactivation_hook(__FILE__, 'atl_deactivate');
-function atl_deactivate() {
-    flush_rewrite_rules();
+/**
+ * Deactivation: drop the tag cache.
+ */
+function auto_tag_linker_deactivate() {
+	AutoTagLinker::flush_tag_cache();
 }
+register_deactivation_hook( __FILE__, 'auto_tag_linker_deactivate' );
