@@ -4,7 +4,7 @@ Tags: tags, internal links, auto link, seo, linking
 Requires at least: 5.0
 Tested up to: 7.2
 Requires PHP: 7.0
-Stable tag: 1.5.0
+Stable tag: 1.5.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -21,7 +21,7 @@ Features:
 * Limit how many times the same word or tag is linked in each post.
 * Blacklist of words that must never be linked.
 * Choose the post types where linking is active, and turn it off for individual posts.
-* Custom CSS for the generated links, and optional opening in a new window.
+* Link appearance options (underline, color and bold), and optional opening in a new window.
 * Works with accented and non-Latin words (Spanish, French, Portuguese…).
 * Safe with your HTML: text inside existing links, code blocks, scripts and styles is never changed, and links are never nested.
 
@@ -45,7 +45,7 @@ Yes. A tag or custom word is linked only where it appears with the same capitali
 
 = Can I customize the link style? =
 
-Yes, add your own CSS in the plugin settings. Generated links use the `auto-tag-link` class.
+Yes. In the settings you can choose when links are underlined, their color (same as the text, the theme's link color or a color of your choice) and bold. Generated links use the `auto-tag-link` class, so you can also style them from Appearance → Customize → Additional CSS or the Site Editor.
 
 = Can I prevent specific words from becoming links? =
 
@@ -64,6 +64,9 @@ The tag list is cached and only the tags that actually appear in each post are p
 
 == Changelog ==
 
+= 1.5.1 =
+* The free-form "Custom CSS" setting was replaced by link appearance options (underline, color and bold). The plugin generates the CSS itself and only for its own links. For further styling, use the Additional CSS tool included in WordPress.
+
 = 1.5.0 =
 * Rewritten linking engine: the "Maximum links per word/tag" limit now applies to the whole post (it was applied per paragraph).
 * Fixed: a tag could be linked inside the URL of a link created from the custom word list, producing broken HTML.
@@ -81,6 +84,9 @@ The tag list is cached and only the tags that actually appear in each post are p
 * Improved HTML processing.
 
 == Upgrade Notice ==
+
+= 1.5.1 =
+"Custom CSS" was replaced by link appearance options. If you used custom CSS, move it to Appearance → Customize → Additional CSS.
 
 = 1.5.0 =
 More reliable linking: per-post link limit, no broken links inside URLs, support for accented words and a faster tag lookup.

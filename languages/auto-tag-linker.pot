@@ -1,120 +1,142 @@
-# Copyright (C) 2024 Eduardo Llaguno
-# This file is distributed under the GPL v2 or later.
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the Auto Tag Linker package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
 msgid ""
 msgstr ""
-"Project-Id-Version: Auto Tag Linker 1.43\n"
-"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/auto-tag-linker\n"
-"POT-Creation-Date: 2024-10-24T12:00:00+00:00\n"
+"Project-Id-Version: Auto Tag Linker 1.5.1\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-09 15:00-0600\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "Language: \n"
 "MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Type: text/plain; charset=CHARSET\n"
 "Content-Transfer-Encoding: 8bit\n"
-"X-Generator: WP-CLI 2.7.1\n"
-"X-Domain: auto-tag-linker\n"
 
-#. Plugin Name of the plugin
-#. Admin menu title
-msgid "Auto Tag Linker"
-msgstr ""
-
-#. Plugin URI of the plugin
-msgid "https://wordpress.org/plugins/auto-tag-linker/"
-msgstr ""
-
-#. Description of the plugin
-msgid "Automatically links words in posts to their corresponding tag archives"
-msgstr ""
-
-#. Author of the plugin
-msgid "Eduardo Llaguno"
-msgstr ""
-
-#: auto-tag-linker.php:269
-msgid "You do not have sufficient permissions to access this page."
-msgstr ""
-
-#: auto-tag-linker.php:282
-msgid "General Settings"
-msgstr ""
-
-#: auto-tag-linker.php:288
-msgid "Maximum links per word/tag"
-msgstr ""
-
-#: auto-tag-linker.php:300
-msgid "Open links in new window"
-msgstr ""
-
-#: auto-tag-linker.php:307
-msgid "Open in new window"
-msgstr ""
-
-#: auto-tag-linker.php:313
-msgid "Link Sources"
-msgstr ""
-
-#: auto-tag-linker.php:321
-msgid "Enable tag linking"
-msgstr ""
-
-#: auto-tag-linker.php:330
-msgid "Enable custom word linking"
-msgstr ""
-
-#: auto-tag-linker.php:337
-msgid "Post Types"
-msgstr ""
-
-#: auto-tag-linker.php:353
-msgid "Select which post types should have auto-linking enabled."
-msgstr ""
-
-#: auto-tag-linker.php:359
-msgid "Custom Words"
-msgstr ""
-
-#: auto-tag-linker.php:369
-msgid "One word per line. Format: word|URL (URL is optional)"
-msgstr ""
-
-#: auto-tag-linker.php:371
-msgid "Example:"
-msgstr ""
-
-#: auto-tag-linker.php:381
-msgid "Blacklist"
-msgstr ""
-
-#: auto-tag-linker.php:391
-msgid "Words to exclude from linking. One per line."
-msgstr ""
-
-#: auto-tag-linker.php:397
-msgid "Custom CSS"
-msgstr ""
-
-#: auto-tag-linker.php:407
-msgid "Custom CSS for styling the auto-generated links."
-msgstr ""
-
-#: auto-tag-linker.php:412
-msgid "Save Changes"
-msgstr ""
-
-#: auto-tag-linker.php:424
-msgid "Disable auto-linking for this post"
-msgstr ""
-
-#. Admin page title
+#: auto-tag-linker.php:99
 msgid "Auto Tag Linker Settings"
 msgstr ""
 
-#. Meta box title in post editor
-msgid "Auto Tag Linker Options"
+#: auto-tag-linker.php:100 auto-tag-linker.php:652
+msgid "Auto Tag Linker"
 msgstr ""
 
+#: auto-tag-linker.php:494
+msgid "You do not have sufficient permissions to access this page."
+msgstr ""
+
+#: auto-tag-linker.php:507
+msgid "General Settings"
+msgstr ""
+
+#: auto-tag-linker.php:513
+msgid "Maximum links per word/tag"
+msgstr ""
+
+#: auto-tag-linker.php:520
 msgid "How many times the same word or tag is linked in each post."
+msgstr ""
+
+#: auto-tag-linker.php:525
+msgid "Open links in new window"
+msgstr ""
+
+#: auto-tag-linker.php:529
+msgid "Open in new window"
+msgstr ""
+
+#: auto-tag-linker.php:535
+msgid "Link Sources"
+msgstr ""
+
+#: auto-tag-linker.php:539
+msgid "Enable tag linking"
+msgstr ""
+
+#: auto-tag-linker.php:544
+msgid "Enable custom word linking"
+msgstr ""
+
+#: auto-tag-linker.php:550
+msgid "Post Types"
+msgstr ""
+
+#: auto-tag-linker.php:565
+msgid "Select which post types should have auto-linking enabled."
+msgstr ""
+
+#: auto-tag-linker.php:572
+msgid "Custom Words"
+msgstr ""
+
+#: auto-tag-linker.php:577
+msgid "One word per line. Format: word|URL (URL is optional)"
+msgstr ""
+
+#: auto-tag-linker.php:578
+msgid "Example:"
+msgstr ""
+
+#: auto-tag-linker.php:586
+msgid "Blacklist"
+msgstr ""
+
+#: auto-tag-linker.php:591
+msgid "Words to exclude from linking. One per line."
+msgstr ""
+
+#: auto-tag-linker.php:597
+msgid "Link appearance"
+msgstr ""
+
+#: auto-tag-linker.php:601
+msgid "Underline"
+msgstr ""
+
+#: auto-tag-linker.php:603
+msgid "Only on hover"
+msgstr ""
+
+#: auto-tag-linker.php:604
+msgid "Always"
+msgstr ""
+
+#: auto-tag-linker.php:605
+msgid "Never"
+msgstr ""
+
+#: auto-tag-linker.php:609
+msgid "Color"
+msgstr ""
+
+#: auto-tag-linker.php:611
+msgid "Same as the surrounding text"
+msgstr ""
+
+#: auto-tag-linker.php:612
+msgid "Theme link color"
+msgstr ""
+
+#: auto-tag-linker.php:613 auto-tag-linker.php:615
+msgid "Custom color"
+msgstr ""
+
+#: auto-tag-linker.php:620
+msgid "Bold"
+msgstr ""
+
+#: auto-tag-linker.php:624
+msgid "The custom color is used only when \"Custom color\" is selected."
+msgstr ""
+
+#: auto-tag-linker.php:631
+msgid "Save Changes"
+msgstr ""
+
+#: auto-tag-linker.php:643
+msgid "Disable auto-linking for this post"
 msgstr ""
