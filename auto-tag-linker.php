@@ -1,7 +1,7 @@
 <?php
 /*
 Plugin Name: Auto Tag Linker
-Plugin URI: https://sesolibre.com
+Plugin URI: https://sesolibre.com/2024/10/24/plugin-wordpress-auto-tag-linker/
 Description: Automatically links words in posts to their corresponding tag archives
 Version: 1.43
 Author: Eduardo Llaguno

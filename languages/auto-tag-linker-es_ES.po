@@ -1,57 +1,118 @@
+# Copyright (C) 2024 Eduardo Llaguno
+# This file is distributed under the GPL v2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Auto Tag Linker 1.4\n"
-"Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2024-02-14 12:00+0000\n"
-"PO-Revision-Date: 2024-02-14 12:00+0000\n"
-"Language-Team: Spanish\n"
+"Project-Id-Version: Auto Tag Linker 1.43\n"
+"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/auto-tag-linker\n"
+"POT-Creation-Date: 2024-10-24T12:00:00+00:00\n"
+"PO-Revision-Date: 2024-10-24 11:57-0600\n"
+"Last-Translator: Eduardo Llaguno\n"
+"Language-Team: Español\n"
 "Language: es_ES\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"X-Generator: Poedit 3.5\n"
+"X-Domain: auto-tag-linker\n"
 
+#. Plugin Name of the plugin
+#. Admin menu title
+msgid "Auto Tag Linker"
+msgstr "Auto Tag Linker"
+
+#. Plugin URI of the plugin
+msgid "https://wordpress.org/plugins/auto-tag-linker/"
+msgstr "https://wordpress.org/plugins/auto-tag-linker/"
+
+#. Description of the plugin
+msgid "Automatically links words in posts to their corresponding tag archives"
+msgstr "Enlaza automáticamente palabras en las entradas con sus correspondientes archivos de etiquetas"
+
+#. Author of the plugin
+msgid "Eduardo Llaguno"
+msgstr "Eduardo Llaguno"
+
+#: auto-tag-linker.php:269
+msgid "You do not have sufficient permissions to access this page."
+msgstr "No tienes permisos suficientes para acceder a esta página."
+
+#: auto-tag-linker.php:282
 msgid "General Settings"
 msgstr "Configuración General"
 
+#: auto-tag-linker.php:288
 msgid "Maximum links per word/tag"
 msgstr "Máximo de enlaces por palabra/etiqueta"
 
-msgid "How many times the same word will be converted to a link"
-msgstr "Cuántas veces la misma palabra se convertirá en enlace"
-
+#: auto-tag-linker.php:300
 msgid "Open links in new window"
 msgstr "Abrir enlaces en nueva ventana"
 
-msgid "Open all auto-generated links in a new window/tab"
-msgstr "Abrir todos los enlaces auto-generados en una nueva ventana/pestaña"
+#: auto-tag-linker.php:307
+msgid "Open in new window"
+msgstr "Abrir en nueva ventana"
 
+#: auto-tag-linker.php:313
 msgid "Link Sources"
 msgstr "Fuentes de Enlaces"
 
-msgid "Enable Links"
-msgstr "Habilitar Enlaces"
+#: auto-tag-linker.php:321
+msgid "Enable tag linking"
+msgstr "Habilitar enlace de etiquetas"
 
-msgid "Use WordPress internal tags"
-msgstr "Usar etiquetas internas de WordPress"
+#: auto-tag-linker.php:330
+msgid "Enable custom word linking"
+msgstr "Habilitar enlace de palabras personalizadas"
 
-msgid "Use custom word list"
-msgstr "Usar lista personalizada de palabras"
+#: auto-tag-linker.php:337
+msgid "Post Types"
+msgstr "Tipos de Contenido"
 
-msgid "Word List"
-msgstr "Lista de Palabras"
+#: auto-tag-linker.php:353
+msgid "Select which post types should have auto-linking enabled."
+msgstr "Selecciona qué tipos de contenido tendrán el auto-enlace habilitado."
 
-msgid "Format: one word per line."
-msgstr "Formato: una palabra por línea."
+#: auto-tag-linker.php:359
+msgid "Custom Words"
+msgstr "Palabras Personalizadas"
 
-msgid "For custom URLs: word|URL"
-msgstr "Para URLs personalizados: palabra|URL"
+#: auto-tag-linker.php:369
+msgid "One word per line. Format: word|URL (URL is optional)"
+msgstr "Una palabra por línea. Formato: palabra|URL (URL es opcional)"
 
-msgid "Without URL: word will link to internal search"
-msgstr "Sin URL: la palabra se vinculará a la búsqueda interna"
-
+#: auto-tag-linker.php:371
 msgid "Example:"
 msgstr "Ejemplo:"
 
+#: auto-tag-linker.php:381
+msgid "Blacklist"
+msgstr "Lista Negra"
+
+#: auto-tag-linker.php:391
+msgid "Words to exclude from linking. One per line."
+msgstr "Palabras a excluir del enlazado. Una por línea."
+
+#: auto-tag-linker.php:397
+msgid "Custom CSS"
+msgstr "CSS Personalizado"
+
+#: auto-tag-linker.php:407
+msgid "Custom CSS for styling the auto-generated links."
+msgstr "CSS personalizado para estilizar los enlaces autogenerados."
+
+#: auto-tag-linker.php:412
+msgid "Save Changes"
+msgstr "Guardar Cambios"
+
+#: auto-tag-linker.php:424
 msgid "Disable auto-linking for this post"
-msgstr "Desactivar auto-linking para este post"
+msgstr "Desactivar auto-enlace para esta entrada"
+
+#. Admin page title
+msgid "Auto Tag Linker Settings"
+msgstr "Configuración de Auto Tag Linker"
+
+#. Meta box title in post editor
+msgid "Auto Tag Linker Options"
+msgstr "Opciones de Auto Tag Linker"

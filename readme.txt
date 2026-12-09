@@ -1,8 +1,8 @@
 === Auto Tag Linker ===
-Contributors: (tu usuario de wordpress.org)
+Contributors: ellaguno
 Tags: tags, links, auto-link, content
 Requires at least: 5.0
-Tested up to: 6.4
+Tested up to: 6.6.2
 Stable tag: 1.43
 Requires PHP: 7.0
 License: GPLv2 or later
