@@ -35,6 +35,10 @@ El script comprueba que la versión de la cabecera, la constante y el `Stable ta
 
 Requisitos: WordPress 5.0+ y PHP 7.0+.
 
+## Apoya este proyecto
+
+☕ Si este proyecto te sirve, puedes apoyarlo: [cómprame un café](https://buymeacoffee.com/ellaguno).
+
 ## Licencia
 
 GPL v2 o posterior. Autor: Eduardo Llaguno — [sesolibre.com](https://sesolibre.com)
